@@ -27,12 +27,16 @@ export async function searchArticles({
 
     return data.map((post) => {
       let authorName = "Unknown Author";
+      let authorId = null;
       let categoryName = "";
 
       if (post._embedded && post._embedded["wp:term"]) {
         for (const terms of post._embedded["wp:term"]) {
           const staffTerm = terms.find((t) => t.taxonomy === "staff_name");
-          if (staffTerm) authorName = staffTerm.name;
+          if (staffTerm) {
+            authorName = staffTerm.name;
+            authorId = staffTerm.id;
+          }
 
           const categoryTerm = terms.find((t) => t.taxonomy === "category");
           if (categoryTerm && !categoryName) categoryName = categoryTerm.name;
@@ -55,6 +59,7 @@ export async function searchArticles({
         title: post.title?.rendered ?? "",
         excerpt: post.excerpt?.rendered ?? "",
         mediaId: post.featured_media ?? 0,
+        authorId,
         metaText,
       };
     });
@@ -77,12 +82,16 @@ export async function fetchArticleById(id) {
     const post = await response.json();
 
     let authorName = "Unknown Author";
+    let authorId = null;
     let categoryName = "";
 
     if (post._embedded && post._embedded["wp:term"]) {
       for (const terms of post._embedded["wp:term"]) {
         const staffTerm = terms.find((t) => t.taxonomy === "staff_name");
-        if (staffTerm) authorName = staffTerm.name;
+        if (staffTerm) {
+          authorName = staffTerm.name;
+          authorId = staffTerm.id;
+        }
 
         const categoryTerm = terms.find((t) => t.taxonomy === "category");
         if (categoryTerm && !categoryName) categoryName = categoryTerm.name;
@@ -112,12 +121,67 @@ export async function fetchArticleById(id) {
       content: post.content?.rendered ?? "",
       excerpt: post.excerpt?.rendered ?? "",
       authorName,
+      authorId,
       categoryName,
       formattedDate,
       mediaId: post.featured_media ?? 0,
       featuredImageUrl,
       link: post.link ?? "",
     };
+  } catch (error) {
+    console.error("API error:", error);
+    throw error;
+  }
+}
+
+export async function fetchAuthorById(authorId) {
+  try {
+    const url = `${BASE_URL}/staff_name/${authorId}`;
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch author with ID: ${authorId}`);
+    }
+
+    const term = await response.json();
+
+    return {
+      id: term.id,
+      name: term.name ?? "",
+      bio: term.description ?? "",
+    };
+  } catch (error) {
+    console.error("API error:", error);
+    throw error;
+  }
+}
+
+export async function fetchArticlesByAuthor(authorId, { page = 1, perPage = 20 } = {}) {
+  try {
+    const url = `${BASE_URL}/posts?_embed=1&staff_name=${authorId}&orderby=date&order=desc&per_page=${perPage}&page=${page}`;
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch articles for author: ${authorId}`);
+    }
+
+    const data = await response.json();
+    return data.map((post) => {
+      const dateObj = new Date(post.date);
+      const formattedDate = dateObj.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      });
+
+      return {
+        id: post.id,
+        title: post.title?.rendered ?? "",
+        excerpt: post.excerpt?.rendered ?? "",
+        mediaId: post.featured_media ?? 0,
+        formattedDate,
+      };
+    });
   } catch (error) {
     console.error("API error:", error);
     throw error;

@@ -37,6 +37,7 @@ type Article = {
   content: string;
   excerpt: string;
   authorName: string;
+  authorId: number | null;
   categoryName: string;
   formattedDate: string;
   mediaId: number;
@@ -203,8 +204,20 @@ export default function ArticlePage() {
           {/* Meta info */}
           <View style={styles.metaRow}>
             <View style={styles.metaItem}>
-              <Ionicons name="person-outline" size={14} color="#888" />
-              <Text style={styles.metaText}>{article.authorName}</Text>
+                <Pressable
+                  style={styles.metaItem}
+                  onPress={() => {
+                    if (article.authorId) {
+                      router.push({
+                        pathname: `/author/${article.authorId}`,
+                        params: { name: article.authorName },
+                      });
+                    }
+                  }}
+                >
+                  <Ionicons name="person-outline" size={14} color="#888" />
+                  <Text style={styles.metaText}>{article.authorName}</Text>
+              </Pressable>
             </View>
             <View style={styles.metaDot} />
             <View style={styles.metaItem}>
